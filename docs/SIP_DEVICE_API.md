@@ -49,6 +49,57 @@ Make a call:
 
 ---
 
+## Understanding Teams
+
+By default, any of your SIP devices can call any other. If your app needs
+limits, group your devices into **teams** and choose who may call whom.
+
+Take an estate app. Each estate is a team. The gatehouse is the team's
+**supervisor**, and the residents are its **members**. Residents should reach
+their own gatehouse, the gatehouse should reach its residents, and residents
+should not call each other or anyone in another estate.
+
+The setting that decides this is the **team calling mode**
+([section 18](#18-choose-who-may-call-whom)). There is one for your whole
+company:
+
+| Mode | Who may call whom |
+|------|-------------------|
+| `off` *(default)* | Any device may call any other. Teams change nothing. |
+| `team` | Two devices may call each other only if they share a team. |
+| `supervisor` | Only within a team, and one side must be a supervisor of that team. Members cannot call each other. |
+
+Things to know before you switch it on:
+
+- **A device in no team can call no other device, and none can call it.** Put
+  every device in a team first, then change the mode.
+- A team can have several supervisors (an estate with two gates) and any
+  number of members. A device can be in more than one team. That is up to you.
+- Supervisors of two different teams are not in a team together, so they
+  cannot call each other unless you also put them in a shared team.
+- Only calls from one SIP device to another are checked. Calls to and from
+  phone numbers are not affected.
+- The phone system checks every call, so no app can get round the rule.
+  Changes apply from the next call.
+- When you delete a SIP device, it leaves every team it was in.
+
+A call that is not allowed fails at once. The SDK reports it like any failed
+call: the call state goes to `Error`, and then the call ends. Your app should
+not offer a call it knows is not allowed, for example by showing a resident
+only their own gatehouse.
+
+**Example: setting up one estate**
+```
+1. POST /api/sip/teams/                {"name": "Lekki Gardens",
+                                        "supervisor_device_ids": ["593"],
+                                        "member_device_ids": ["601", "602"]}
+2. POST /api/sip/teams/{id}/members/   {"device_id": "603"}   (a new resident)
+3. PUT  /api/sip/team-calling/         {"mode": "supervisor"} (once, when every
+                                                               estate is set up)
+```
+
+---
+
 ## Endpoints
 
 ### 1. List SIP Devices
@@ -863,6 +914,260 @@ Removing a key that is not there also returns `200`, with `"removed": 0`.
 
 ---
 
+### 14. List Teams
+
+**Endpoint**: `GET /api/sip/teams/`
+
+**Description**: List your company's teams, with each team's supervisors and
+members. Read [Understanding Teams](#understanding-teams) first.
+
+**Headers**:
+```
+X-API-Key: your-api-key-here
+```
+
+**Example Response** (200 OK):
+```json
+{
+  "success": true,
+  "data": {
+    "count": 1,
+    "teams": [
+      {
+        "id": "cm4x9k2p70001qz8l5r3v6t2a",
+        "name": "Lekki Gardens",
+        "supervisor_device_ids": ["593"],
+        "member_device_ids": ["601", "602"],
+        "created_at": "2026-12-10T09:15:00.000Z",
+        "updated_at": "2026-12-10T09:15:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+Devices are named by their `device_id`, the same as in the rest of this API.
+
+---
+
+### 15. Create a Team
+
+**Endpoint**: `POST /api/sip/teams/`
+
+**Description**: Make a team, with its supervisors and members if you have them
+already. You can also add devices later, one at a time
+([section 17](#17-add-or-remove-one-device)).
+
+**Headers**:
+```
+X-API-Key: your-api-key-here
+Content-Type: application/json
+```
+
+**Request Body**:
+```json
+{
+  "name": "Lekki Gardens",
+  "supervisor_device_ids": ["593"],
+  "member_device_ids": ["601", "602"]
+}
+```
+
+**Field Details**:
+- `name` *(required, string)* — Up to 120 characters. Two of your teams cannot
+  have the same name. Capital letters do not count, so `Lekki Gardens` and
+  `lekki gardens` are the same name.
+- `supervisor_device_ids` *(optional, list)* — Device IDs of the team's
+  supervisors.
+- `member_device_ids` *(optional, list)* — Device IDs of the team's members. A
+  device in both lists becomes a supervisor only.
+
+Each list can hold up to 10,000 devices, and every device must be one of your
+SIP devices.
+
+**Example Response** (201 Created): the team, as in
+[section 14](#14-list-teams).
+```json
+{
+  "success": true,
+  "data": {
+    "id": "cm4x9k2p70001qz8l5r3v6t2a",
+    "name": "Lekki Gardens",
+    "supervisor_device_ids": ["593"],
+    "member_device_ids": ["601", "602"],
+    "created_at": "2026-12-10T09:15:00.000Z",
+    "updated_at": "2026-12-10T09:15:00.000Z"
+  }
+}
+```
+
+**Error Responses**:
+
+*400 Bad Request* — `INVALID_INPUT`: no name, a name that is too long, or a
+device that is not one of yours.
+```json
+{
+  "success": false,
+  "error": "Invalid input",
+  "code": "INVALID_INPUT",
+  "details": {
+    "member_device_ids": ["Not one of your SIP devices: 999"]
+  }
+}
+```
+
+*404 Not Found* — `NO_DEVICE`: one of the devices is in your account but not on
+the phone system, so it cannot be put in a team. Contact us.
+
+*409 Conflict* — `NAME_TAKEN`: you already have a team with that name.
+
+---
+
+### 16. Get, Change or Delete a Team
+
+**Endpoints**:
+- `GET /api/sip/teams/{team_id}/` — One team, as in [section 14](#14-list-teams).
+- `PATCH /api/sip/teams/{team_id}/` — Rename it, or replace its supervisors or
+  members.
+- `DELETE /api/sip/teams/{team_id}/` — Delete it. Returns `204 No Content`.
+
+**Headers**:
+```
+X-API-Key: your-api-key-here
+Content-Type: application/json
+```
+
+**Request Body** for `PATCH` (send only what you are changing):
+```json
+{
+  "name": "Lekki Gardens Phase 1",
+  "supervisor_device_ids": ["593", "594"]
+}
+```
+
+A list you send **replaces** the old one entirely, and a list you leave out
+stays as it was. In the example above the members are kept. A device you make a
+supervisor is taken off the members list.
+
+To add or remove a single device, use [section 17](#17-add-or-remove-one-device)
+instead. If you send a whole list while another request is adding someone, one
+of the two changes can be lost.
+
+**Response** (200 OK): the team after the change.
+
+Once team calling is on, the devices of a team you delete can no longer call
+each other, unless they share another team.
+
+**Error Responses**: the same as [section 15](#15-create-a-team), plus
+*404 Not Found* — `NOT_FOUND`: no team with that ID.
+
+---
+
+### 17. Add or Remove One Device
+
+**Endpoints**:
+- `POST /api/sip/teams/{team_id}/members/` — Put one device in the team.
+- `DELETE /api/sip/teams/{team_id}/members/{device_id}/` — Take one device out
+  of the team.
+
+**Description**: For adding people as they join, and removing them as they
+leave, without sending the whole list. Two requests at the same time cannot
+undo each other.
+
+**Headers**:
+```
+X-API-Key: your-api-key-here
+Content-Type: application/json
+```
+
+**Request Body** for `POST`:
+```json
+{
+  "device_id": "603",
+  "role": "member"
+}
+```
+
+**Field Details**:
+- `device_id` *(required, string)* — One of your SIP devices.
+- `role` *(optional, string)* — `member` (default) or `supervisor`. Sending a
+  device that is already in the team with the other role moves it, for example
+  from member to supervisor.
+
+**Response** (200 OK): the team after the change, as in
+[section 14](#14-list-teams). Adding a device that is already there, or
+removing one that is not, also returns `200`, since the team is already as you
+asked.
+
+**Error Responses**: *400* `INVALID_INPUT` (not one of your devices, or a role
+other than `member` or `supervisor`), *404* `NOT_FOUND` (no team with that ID),
+*404* `NO_DEVICE` (as in [section 15](#15-create-a-team)).
+
+---
+
+### 18. Choose Who May Call Whom
+
+**Endpoints**:
+- `GET /api/sip/team-calling/` — See the current mode.
+- `PUT /api/sip/team-calling/` — Change it.
+
+**Description**: The team calling mode for your whole company: `off`, `team` or
+`supervisor`. What each one means is in
+[Understanding Teams](#understanding-teams). It starts `off`.
+
+**Put every device in a team before you switch it on.** Once it is on, a
+device in no team cannot call any other device.
+
+**Headers**:
+```
+X-API-Key: your-api-key-here
+Content-Type: application/json
+```
+
+**Request Body** for `PUT`:
+```json
+{
+  "mode": "supervisor"
+}
+```
+
+**Example Response** (200 OK, for both `GET` and `PUT`):
+```json
+{
+  "success": true,
+  "data": {
+    "mode": "supervisor",
+    "message": "Your SIP devices can only call within their team, and only to or from a supervisor of that team: members cannot call each other. A device in no team cannot call, or be called by, any other device."
+  }
+}
+```
+
+To go back to everyone calling everyone, send `{"mode": "off"}`. Your teams are
+kept.
+
+**Error Responses**:
+
+*400 Bad Request* — `INVALID_INPUT`: a mode other than `off`, `team` or
+`supervisor`.
+```json
+{
+  "success": false,
+  "error": "Invalid input",
+  "code": "INVALID_INPUT",
+  "details": {
+    "mode": ["mode must be off, team or supervisor."]
+  }
+}
+```
+
+**Errors for sections 14 to 18**: these routes take your company API key only,
+so an app user's own sign-in is refused. If our phone system cannot be reached
+you get *502* `PHONE_SYSTEM_UNREACHABLE` or `PHONE_SYSTEM_ERROR`; try again in
+a minute. *400* `NOT_AVAILABLE` means teams are not set up for your company's
+phone system. Contact us.
+
+---
+
 ## Rate Limiting
 
 The API enforces rate limits per company to prevent abuse:
@@ -902,10 +1207,24 @@ When a rate limit is exceeded, the API returns `429 Too Many Requests`. Implemen
 
 ### 409 Conflict
 
-**Cause**: User already has an active SIP device  
+**Cause**: User already has an active SIP device, or (on `/api/sip/teams/`)
+you already have a team with that name  
 **Fix**:
 - Each user can only have one device at a time
 - Delete or reset the existing device first
+- For a team, choose another name, or change the existing team
+
+### A call between two of your devices fails at once
+
+**Cause**: Team calling is on, and the two devices are not allowed to call each
+other  
+**Fix**:
+- Check the mode: `GET /api/sip/team-calling/`
+  ([section 18](#18-choose-who-may-call-whom)).
+- Check both devices are in the same team: `GET /api/sip/teams/`
+  ([section 14](#14-list-teams)). A device in no team cannot call anyone.
+- In `supervisor` mode, one of the two must be a supervisor of the team they
+  share. Two members of the same team cannot call each other.
 
 ### 429 Too Many Requests
 
