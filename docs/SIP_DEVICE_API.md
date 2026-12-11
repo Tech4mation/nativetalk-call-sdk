@@ -72,7 +72,9 @@ company:
 Things to know before you switch it on:
 
 - **A device in no team can call no other device, and none can call it.** Put
-  every device in a team first, then change the mode.
+  every device in a team first, then change the mode. Listing your devices
+  ([section 1](#1-list-sip-devices)) shows `"teams": []` for any you have
+  missed.
 - A team can have several supervisors (an estate with two gates) and any
   number of members. A device can be in more than one team. That is up to you.
 - Supervisors of two different teams are not in a team together, so they
@@ -146,7 +148,10 @@ GET /api/sip/devices/?limit=10&offset=0
         "status": "active",
         "sip_uri": "sip:2611655010@nativetalkdemo33.nativetalk.io",
         "sip_domain": "nativetalkdemo33.nativetalk.io",
-        "created_at": "2026-06-25T10:30:00Z"
+        "created_at": "2026-06-25T10:30:00Z",
+        "teams": [
+          { "id": "cm4x9k2p70001qz8l5r3v6t2a", "name": "Lekki Gardens", "role": "member" }
+        ]
       },
       {
         "device_id": "594",
@@ -157,12 +162,24 @@ GET /api/sip/devices/?limit=10&offset=0
         "status": "inactive",
         "sip_uri": "sip:124@nativetalkdemo33.nativetalk.io",
         "sip_domain": "nativetalkdemo33.nativetalk.io",
-        "created_at": "2026-06-25T11:00:00Z"
+        "created_at": "2026-06-25T11:00:00Z",
+        "teams": []
       }
     ]
   }
 }
 ```
+
+**`teams`** — The teams this device is in (see
+[Understanding Teams](#understanding-teams)). Each entry has the team's `id`,
+its `name`, and the device's `role` in it: `member` or `supervisor`. A device
+can be in more than one team.
+
+- `[]` means the device is in no team. Once team calling is on, a device in no
+  team cannot call, or be called by, any other device, so this is how to find
+  the ones you have not added yet.
+- `null` means we could not check this time. The devices are still listed;
+  ask again shortly for their teams.
 
 ---
 
@@ -378,10 +395,17 @@ GET /api/sip/devices/593/
     "sip_domain": "nativetalkdemo33.nativetalk.io",
     "caller_number": "+1234567890",
     "created_at": "2026-06-25T10:30:00Z",
-    "updated_at": "2026-06-25T10:30:00Z"
+    "updated_at": "2026-06-25T10:30:00Z",
+    "teams": [
+      { "id": "cm4x9k2p70001qz8l5r3v6t2a", "name": "Lekki Gardens", "role": "member" }
+    ]
   }
 }
 ```
+
+`teams` works the same as in [section 1](#1-list-sip-devices): `[]` for no
+team, `null` if we could not check this time. The replies to creating and
+updating a device do not include it.
 
 **Error Response** (404 Not Found):
 ```json
