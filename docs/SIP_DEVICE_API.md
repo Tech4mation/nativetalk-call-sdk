@@ -1194,15 +1194,45 @@ phone system. Contact us.
 
 ## Rate Limiting
 
-The API enforces rate limits per company to prevent abuse:
+Requests made with your API key are limited per company. There are two limits:
 
-- **List devices**: 1000 requests/hour
-- **Create device**: 100 requests/hour
-- **Update device**: 500 requests/hour
-- **Delete device**: 50 requests/hour
-- **Reset password**: 200 requests/hour
+| Limit | Counts | Allowance |
+|-------|--------|-----------|
+| All requests | Every request your API key makes: the endpoints on this page, and any other NativeTalk API you call with the same key | **120 a minute** |
+| Device changes | Create, update and delete a device, and reset its password | **30 a minute** |
 
-When a rate limit is exceeded, the API returns `429 Too Many Requests`. Implement exponential backoff in your client to handle rate-limited responses gracefully.
+A device change counts against both limits. Reading devices, teams and push
+keys counts only against the first, so listing your devices never uses up your
+allowance for changing them.
+
+Each device change updates the phone system your devices sign in to, which is
+why changes have the tighter limit. Creating 1,000 devices at the limit takes
+about 33 minutes. If you are about to load many more than that at once, tell
+us first and we can raise your allowance for the import.
+
+Over either limit, the API answers `429 Too Many Requests` with a
+`Retry-After` header giving the number of seconds to wait:
+
+```http
+HTTP/1.1 429 Too Many Requests
+Retry-After: 2
+```
+
+```json
+{
+  "success": false,
+  "error": "Request was throttled. Expected available in 2 seconds.",
+  "code": "RATE_LIMITED"
+}
+```
+
+Nothing was changed by a request that was refused this way. Wait the number of
+seconds in `Retry-After`, then send the same request again. For a bulk load,
+send requests one after another rather than many at the same time; a loop that
+waits on `Retry-After` whenever it gets a 429 will run at the fastest rate
+allowed.
+
+Requests from people signed in to the NativeTalk CRM are not counted.
 
 ---
 
@@ -1252,10 +1282,12 @@ other
 
 ### 429 Too Many Requests
 
-**Cause**: Rate limit exceeded  
+**Cause**: Your API key went over one of its limits (`"code": "RATE_LIMITED"`).
+See [Rate Limiting](#rate-limiting)  
 **Fix**:
-- Wait a minute before retrying
-- Implement exponential backoff in your integration
+- Wait the number of seconds in the `Retry-After` header, then send the same
+  request again
+- For bulk changes, send requests one after another rather than in parallel
 
 ### The app rings while open, but not when asleep or swiped away
 
