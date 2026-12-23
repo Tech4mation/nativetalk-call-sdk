@@ -116,6 +116,11 @@ In order, check:
    while the app is foregrounded. See [push-notifications.md](push-notifications.md).
 4. Mic permission is granted — some SIP servers refuse to send INVITE if the
    client hasn't ACKed the previous SUBSCRIBE.
+5. **Android, signs in but never rings, the caller hears nothing for about
+   30 seconds**: set `pushNotifications: false` in your `SipConfig`. This
+   removes the push details from the sign-in, which keeps the call request
+   small enough to get through. Do this in the config, not by editing the
+   SDK inside `node_modules`.
 
 ### No audio on call
 

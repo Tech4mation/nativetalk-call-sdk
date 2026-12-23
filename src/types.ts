@@ -20,6 +20,19 @@ export interface SipConfig {
   password: string;
   domain: string;
   transport?: SipTransport;
+  /**
+   * Whether the phone adds its push details (the `pn-*` fields) to its SIP
+   * sign-in. Leave it out to keep the SDK's default, which is push on.
+   *
+   * Set `false` to sign in without them. Some mobile networks drop the
+   * larger call requests built from those fields, so the phone never rings.
+   * Wake-up pushes from NativeTalk do not use these fields (they use the
+   * token your backend registers), so they keep working.
+   *
+   * Recommended on Android, where the SDK's foreground service keeps the
+   * connection open. Not yet tested on iOS: try it on a device first.
+   */
+  pushNotifications?: boolean;
 }
 
 /** Registration lifecycle states reported by the underlying SIP stack. */

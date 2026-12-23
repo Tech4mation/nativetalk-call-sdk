@@ -81,6 +81,8 @@ export interface RegisterArgs {
   password: string;
   domain: string;
   transport?: SipTransport;
+  /** Left out = keep the native default (push on). See `SipConfig.pushNotifications`. */
+  pushNotifications?: boolean;
 }
 
 export function register(account: RegisterArgs): void {

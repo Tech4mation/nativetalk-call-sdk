@@ -75,6 +75,7 @@ interface SipConfig {
   password: string;
   domain: string;                   // host[:port]
   transport?: 'udp' | 'tcp' | 'tls';
+  pushNotifications?: boolean;      // false = sign in without push details; default on
 }
 ```
 

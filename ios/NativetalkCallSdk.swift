@@ -320,6 +320,10 @@ class NativetalkCallSdk: RCTEventEmitter {
     let password = acc["password"] as? String ?? ""
     let domain = acc["domain"] as? String ?? ""
     let transport = (acc["transport"] as? String)?.lowercased()
+    // Left out = push on, as before. false = sign in without the push
+    // details (pn-* in the Contact). NativeTalk's wake-up pushes use the
+    // token the host's backend registers, not these fields.
+    let pushOff = (acc["pushNotifications"] as? Bool) == false
 
     do {
       // Wipe any previous registration. See Android CoreManager's
@@ -355,7 +359,9 @@ class NativetalkCallSdk: RCTEventEmitter {
       let params = try core.createAccountParams()
       try params.setIdentityaddress(newValue: identityAddr)
       try params.setServeraddress(newValue: serverAddr)
-      params.pushNotificationAllowed = true   // tell the server we accept push
+      core.pushNotificationEnabled = !pushOff
+      params.pushNotificationAllowed = !pushOff   // tell the server we accept push
+      if pushOff { params.remotePushNotificationAllowed = false }
       params.registerEnabled = true
 
       // Attach any cached VoIP push token. If we don't have one yet

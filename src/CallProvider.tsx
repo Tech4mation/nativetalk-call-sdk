@@ -391,6 +391,10 @@ export function CallProvider(props: CallProviderProps): React.JSX.Element {
         password: cfg.password,
         domain,
         transport,
+        // Only sent when the host app chose; native keeps its default otherwise.
+        ...(typeof cfg.pushNotifications === 'boolean'
+          ? { pushNotifications: cfg.pushNotifications }
+          : {}),
       });
     },
     []

@@ -32,10 +32,17 @@ type SipConfig = {
   password: string;
   domain: string;             // hostname[:port], no scheme
   transport?: 'udp' | 'tcp' | 'tls';   // default 'tcp'
+  pushNotifications?: boolean;         // default: push on
 };
 ```
 
 - Pass `null` or `undefined` while you're loading credentials.
+- `pushNotifications: false` signs in without the phone's push details (the
+  `pn-*` fields Linphone adds to the sign-in). Use it if the phone signs in
+  fine but never rings: on some mobile networks the larger call requests
+  built from those fields never reach the phone. NativeTalk's wake-up pushes
+  use the token your backend registers, not these fields, so they keep
+  working. Recommended on Android; not yet tested on iOS.
 - The SDK strips `http://`, `https://`, and trailing slashes from `domain`.
 - Include the port if it's non-standard: `'sip.example.com:5061'`.
 - Re-render the provider with a *new* config object whenever you want to
