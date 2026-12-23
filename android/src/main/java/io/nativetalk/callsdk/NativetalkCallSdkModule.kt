@@ -72,7 +72,10 @@ class NativetalkCallSdkModule(private val reactContext: ReactApplicationContext)
             acc.getString("username") ?: "",
             acc.getString("password") ?: "",
             acc.getString("domain") ?: "",
-            acc.getString("transport") ?: "tcp"
+            acc.getString("transport") ?: "tcp",
+            // Null when the host app did not choose: keep the default (push on).
+            if (acc.hasKey("pushNotifications") && !acc.isNull("pushNotifications"))
+                acc.getBoolean("pushNotifications") else null
         )
     }
 

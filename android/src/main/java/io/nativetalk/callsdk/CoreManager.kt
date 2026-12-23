@@ -96,6 +96,8 @@ object CoreManager {
     private const val INTENT_DECLINE_CALL_NOTIF_CODE = 3
 
     private var core: Core? = null
+    // Whether the last full sign-in turned push off (false = Linphone's default).
+    private var lastPushOff = false
     private var listener: CoreListener? = null
 
     private val callNotificationsMap: HashMap<String, Notifiable> = HashMap()
@@ -558,15 +560,32 @@ object CoreManager {
      * "periodic re-register" loop, you don't want a 200ms outage every time.
      *
      * Falls through to a full wipe + setup if the identity changed.
+     *
+     * [pushNotifications] = false signs in without Linphone's push details
+     * (the `pn-*` fields in the Contact). Some networks drop the larger call
+     * requests a server builds from that Contact, so the phone never rings.
+     * Null keeps the default (push on). The foreground service keeps the
+     * connection alive either way, so calls still arrive with push off.
      */
-    fun register(username: String, password: String, domain: String, transport: String?) {
+    fun register(
+        username: String,
+        password: String,
+        domain: String,
+        transport: String?,
+        pushNotifications: Boolean? = null
+    ) {
         val c = core ?: return
+
+        // A change in the push choice changes the Contact, so it needs the
+        // full setup below, not the fast path.
+        val pushOff = pushNotifications == false
+        val pushChanged = pushOff != lastPushOff
 
         // ── Fast path: same user, already healthy ─────────────────────────
         val current = c.defaultProxyConfig
         val currentIdentity = current?.identityAddress
         val healthy = current?.state == org.linphone.core.RegistrationState.Ok
-        if (current != null && currentIdentity != null && healthy &&
+        if (current != null && currentIdentity != null && healthy && !pushChanged &&
             currentIdentity.username == username && currentIdentity.domain == domain
         ) {
             // Password may have changed; the auth info is keyed by username
@@ -582,6 +601,12 @@ object CoreManager {
             wipeAllAccounts(c)
             val auth = Factory.instance().createAuthInfo(username, null, password, null, null, domain)
             c.addAuthInfo(auth)
+
+            // Only touch the core setting to turn push off, or to undo an
+            // earlier off. Otherwise Linphone keeps its own default.
+            if (pushOff) c.isPushNotificationEnabled = false
+            else if (pushChanged) c.isPushNotificationEnabled = true
+            lastPushOff = pushOff
 
             // Identity = "the SIP address other parties dial to reach us"
             val id = Factory.instance().createAddress("sip:$username@$domain") ?: return
@@ -600,6 +625,10 @@ object CoreManager {
                 // actual TTL via the 200 OK response — this is just our
                 // requested ceiling.
                 expires = 600
+                if (pushOff) {
+                    isPushNotificationAllowed = false
+                    isRemotePushNotificationAllowed = false
+                }
             }
             c.addProxyConfig(proxy)
             c.defaultProxyConfig = proxy
